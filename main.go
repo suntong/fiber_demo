@@ -21,9 +21,9 @@ import (
 // Constant and data type/structure definitions
 
 const (
-	aLiveStr    = ".-=#||#=-." // 10B
-	aLiveRepMin = 100 * 1000 * 2
-	aLiveRepMax = aLiveRepMin + 24*2*2
+	aLiveStr    = ".-=#||#=-."             // 10B
+	aLiveRepMin = 100 * 1000 * 2           // 10B*100=1k, * 1000 * 2 = 2m
+	aLiveRepMax = aLiveRepMin + 100*24*2*2 // 1k*(1024+/-24)*2
 )
 
 ////////////////////////////////////////////////////////////////////////////
