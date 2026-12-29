@@ -1,14 +1,38 @@
+////////////////////////////////////////////////////////////////////////////
+// Program: fiber_demo
+// Purpose: Simplest fiber app demo
+// Authors: Tong Sun (c) 2021-2027, All rights reserved
+////////////////////////////////////////////////////////////////////////////
+
 package main
 
 import (
 	"fmt"
 	"log"
+	"math/rand"
 	"os"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 )
 
+////////////////////////////////////////////////////////////////////////////
+// Constant and data type/structure definitions
+
+const (
+	aLiveStr    = ".-=#||#=-." // 10B
+	aLiveRepMin = 100 * 1000 * 2
+	aLiveRepMax = aLiveRepMin + 24*2*2
+)
+
+////////////////////////////////////////////////////////////////////////////
+// Global variables definitions
+
+////////////////////////////////////////////////////////////////////////////
+// Function definitions
+
+// Function main
 func init() {
 	//Check ENV variables.
 	envChecks()
@@ -39,6 +63,12 @@ func main() {
 
 	// == Basic Routing
 
+	app.Get("/alive", func(c fiber.Ctx) error {
+		rep := randInt(aLiveRepMin, aLiveRepMax)
+		msg := strings.Repeat(aLiveStr, rep)
+		return c.SendString(msg) // ~ 2M string payload
+	})
+
 	// GET /hi/john
 	app.Get("/hi/:name", func(c fiber.Ctx) error {
 		msg := fmt.Sprintf("Hello, %s 👋!", c.Params("name"))
@@ -66,10 +96,18 @@ func main() {
 	log.Fatal(app.Listen(":" + os.Getenv("PORT")))
 }
 
+//==========================================================================
+// support functions
+
+func randInt(min int, max int) int {
+	// #nosec Use of weak random number generator (instead of crypto/rand)
+	return min + rand.Intn(max-min)
+}
+
 func envChecks() {
 	port, portExist := os.LookupEnv("PORT")
 
 	if !portExist || port == "" {
-		log.Fatal("PORT must be set in .env and not empty")
+		log.Fatal("PORT must be set as env var and not empty")
 	}
 }
