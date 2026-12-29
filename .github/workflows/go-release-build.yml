@@ -1,0 +1,104 @@
+name: build
+
+on:
+  push:
+    #branches:
+      #- 'main'
+    tags:
+      - 'v*'
+  pull_request:
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      -
+        name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          # track the toolchain required by go.mod
+          go-version-file: go.mod
+          # setup-go caches modules & build artifacts itself, keyed on go.sum
+
+      -
+        name: Go environment check
+        run: |
+          go env GOCACHE
+          go env GOMODCACHE
+
+      -
+        name: Build & Tests
+        run: |
+          #go mod tidy
+          go build -v -trimpath
+          go test -v ./...
+
+      -
+        name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        if: success() && startsWith(github.ref, 'refs/tags/')
+        with:
+          version: latest
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      -
+        name: Check Cloudsmith API key
+        id: check_cloudsmith_key
+        if: success() && startsWith(github.ref, 'refs/tags/')
+        env:
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+        run: |
+          if [ -z "$CLOUDSMITH_API_KEY" ]; then
+            echo "CLOUDSMITH_API_KEY is not set; stopping Cloudsmith publishing normally without going any further."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      -
+        name: Install Cloudsmith CLI
+        if: success() && startsWith(github.ref, 'refs/tags/') && steps.check_cloudsmith_key.outputs.present == 'true'
+        uses: cloudsmith-io/cloudsmith-cli-action@v3
+        with:
+          api-key: ${{ secrets.CLOUDSMITH_API_KEY }}
+          cli-version: 'latest'
+        # Cloudsmith CLI tooling for pushing releases
+        # See https://help.cloudsmith.io/docs/cli
+
+      # Publish to cloudsmith repo
+      -
+        name: Publish package to cloudsmith
+        if: success() && startsWith(github.ref, 'refs/tags/') && steps.check_cloudsmith_key.outputs.present == 'true'
+        env:
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+        run: |
+          for filepath in dist/*; do
+            echo "== Analyzing '$filepath' for publishing"
+            filename=$(basename -- "$filepath")
+            extension="${filename##*.}"
+            filename="${filename%.*}"
+            case "$extension" in
+            'apk')
+              echo "Pushing '$filepath' to cloudsmith repo"
+              cloudsmith push alpine suntong/repo/alpine/any-version $filepath
+              ;;
+            'deb' | 'rpm')
+              echo "Pushing '$filepath' to cloudsmith repo"
+              cloudsmith push $extension suntong/repo/any-distro/any-version $filepath
+              ;;
+            *)
+              echo "File .$extension skipped publishing"
+              echo
+              ;;
+            esac
+          done

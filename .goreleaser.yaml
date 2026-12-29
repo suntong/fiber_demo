@@ -1,0 +1,30 @@
+version: 2
+
+project_name: fiber_demo
+
+# Packaging only the binaries, only the binary will be added to the archive.
+archives:
+- files:
+  - none*
+
+builds:
+  - env: [CGO_ENABLED=0]
+    goos:
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+nfpms:
+- maintainer: Tong Sun <suntong@cpan.org>
+  description: fiber_demo project.
+  homepage: https://github.com/suntong/fiber_demo
+  license: MIT
+  formats:
+  - deb
+  - rpm
+  - apk
